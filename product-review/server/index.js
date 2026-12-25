@@ -28,9 +28,8 @@ function authenticate(req, res, next) {
   }
 }
 
-// ── Auth routes ───────────────────────────────────────────────────────────────
+// ── Task 1: Login ─────────────────────────────────────────────────────────────
 
-// Task 1: Implement Login
 app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body
 
@@ -76,7 +75,7 @@ app.post('/api/auth/login', async (req, res) => {
   }
 })
 
-// Task 2: Register (still a stub for now)
+// ── Task 2: Register ──────────────────────────────────────────────────────────
 
 app.post('/api/auth/register', async (req, res) => {
   const { name, email, password } = req.body
@@ -114,24 +113,51 @@ app.post('/api/auth/register', async (req, res) => {
   }
 })
 
+// ── Task 3: Create Review ─────────────────────────────────────────────────────
 
-// ── Review routes ─────────────────────────────────────────────────────────────
+app.post('/api/reviews', authenticate, async (req, res) => {
+  const { productTitle, reviewText, rating } = req.body
 
-// GET all reviews
+  try {
+    const review = await prisma.review.create({
+      data: {
+        productTitle,
+        reviewText,
+        rating: parseInt(rating),
+        userId: req.user.id
+      }
+    })
+
+    res.json(review)
+
+  } catch (error) {
+    console.error('Create review error:', error)
+    res.status(500).json({
+      error: 'Failed to create review'
+    })
+  }
+})
+
+// ── Get All Reviews ──────────────────────────────────────────────────────────
+
 app.get('/api/reviews', async (req, res) => {
-  const reviews = await prisma.review.findMany({
-    orderBy: { createdAt: 'desc' }
-  })
+  try {
+    const reviews = await prisma.review.findMany({
+      orderBy: { createdAt: 'desc' }
+    })
 
-  res.json(reviews)
+    res.json(reviews)
+
+  } catch (error) {
+    console.error('Fetch reviews error:', error)
+    res.status(500).json({
+      error: 'Failed to fetch reviews'
+    })
+  }
 })
 
-// Task 3: Create review (still a stub for now)
-app.post('/api/reviews', async (req, res) => {
-  res.json({ success: true })
-})
+// ── Task 5: IDOR Exploration ──────────────────────────────────────────────────
 
-// GET single review by ID — IDOR vulnerability
 app.get('/api/reviews/:id', authenticate, async (req, res) => {
   const review = await prisma.review.findUnique({
     where: { id: parseInt(req.params.id) }
@@ -143,6 +169,8 @@ app.get('/api/reviews/:id', authenticate, async (req, res) => {
 
   res.json(review)
 })
+
+// ── Start Server ─────────────────────────────────────────────────────────────
 
 app.listen(3001, () => {
   console.log('Server running on http://localhost:3001')

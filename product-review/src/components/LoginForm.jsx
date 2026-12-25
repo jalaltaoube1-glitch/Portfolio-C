@@ -24,14 +24,17 @@ function LoginForm({ onLogin }) {
       const data = await response.json()
 
       if (!response.ok) {
-        setError(data.message || 'Login failed. Please try again.')
+        setError(data.error || 'Login failed. Please try again.')
         return
       }
 
-      console.log('Token:', data.token)
+      // Store the real JWT in sessionStorage
+      sessionStorage.setItem('authToken', data.token)
+
       onLogin(data.user)
 
     } catch (err) {
+      console.error('Login error:', err)
       setError('Unable to connect to the server. Please try again.')
     }
   }

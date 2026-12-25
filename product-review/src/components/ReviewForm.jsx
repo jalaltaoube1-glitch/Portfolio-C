@@ -11,29 +11,29 @@ function ReviewForm({ onSubmit }) {
   const handleSubmit = async (e) => {
     e.preventDefault()
 
+    const token = sessionStorage.getItem('authToken')
+
     try {
       const response = await fetch(`${API_URL}/api/reviews`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify({
           productTitle,
           reviewText,
-          rating: Number(rating)
+          rating
         })
       })
 
+      const data = await response.json()
+
       if (!response.ok) {
-        throw new Error('Failed to post review')
+        throw new Error(data.error || 'Failed to post review')
       }
 
-      onSubmit({
-        id: Date.now(),
-        productTitle,
-        reviewText,
-        rating: Number(rating)
-      })
+      onSubmit(data)
 
       setProductTitle('')
       setReviewText('')
@@ -41,7 +41,7 @@ function ReviewForm({ onSubmit }) {
 
     } catch (error) {
       console.error('Error posting review:', error)
-      alert('Unable to post review. Please try again.')
+      alert(error.message || 'Unable to post review. Please try again.')
     }
   }
 
@@ -81,4 +81,3 @@ function ReviewForm({ onSubmit }) {
 }
 
 export default ReviewForm
-
