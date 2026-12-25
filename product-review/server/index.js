@@ -1,3 +1,4 @@
+
 import express from 'express'
 import cors from 'cors'
 import jwt from 'jsonwebtoken'
@@ -12,12 +13,13 @@ app.use(cors())
 app.use(express.json())
 
 // Middleware: verifies the JWT from the Authorization header.
-// Sets req.user = { id } so route handlers know who is logged in.
 function authenticate(req, res, next) {
   const auth = req.headers.authorization
+
   if (!auth || !auth.startsWith('Bearer ')) {
     return res.status(401).json({ error: 'Unauthorized' })
   }
+
   try {
     req.user = jwt.verify(auth.slice(7), JWT_SECRET)
     next()
@@ -28,56 +30,91 @@ function authenticate(req, res, next) {
 
 // ── Auth routes ───────────────────────────────────────────────────────────────
 
-// Stub: checks against seeded credentials so the error path works
-// TODO Task 1: replace this with real bcrypt + JWT logic
-const STUB_USERS = [
-  { id: 1, name: 'Alice', email: 'alice@example.com', password: 'password123' },
-  { id: 2, name: 'Bob',   email: 'bob@example.com',   password: 'password123' },
-]
-
+// Task 1: Implement Login
 app.post('/api/auth/login', async (req, res) => {
   const { email, password } = req.body
-  const user = STUB_USERS.find(u => u.email === email && u.password === password)
-  if (!user) {
-    return res.status(401).json({ error: 'Invalid email or password' })
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { email }
+    })
+
+    if (!user) {
+      return res.status(401).json({
+        error: 'Invalid email or password'
+      })
+    }
+
+    const passwordMatch = await bcrypt.compare(
+      password,
+      user.passwordHash
+    )
+
+    if (!passwordMatch) {
+      return res.status(401).json({
+        error: 'Invalid email or password'
+      })
+    }
+
+    const token = jwt.sign(
+      { id: user.id },
+      JWT_SECRET
+    )
+
+    res.json({
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email
+      }
+    })
+
+  } catch (error) {
+    console.error('Login error:', error)
+    res.status(500).json({ error: 'Server error' })
   }
-  res.json({
-    token: 'stub-token',
-    user: { id: user.id, name: user.name, email: user.email },
-  })
 })
 
-// Stub: creates no user but returns the expected shape
-// TODO Task 2: replace this with real bcrypt + Prisma logic
+// Task 2: Register (still a stub for now)
 app.post('/api/auth/register', async (req, res) => {
   const { name, email } = req.body
+
   res.json({
     token: 'stub-token',
-    user: { id: 1, name, email },
+    user: { id: 1, name, email }
   })
 })
 
 // ── Review routes ─────────────────────────────────────────────────────────────
 
-// GET /api/reviews — returns all reviews from the database
+// GET all reviews
 app.get('/api/reviews', async (req, res) => {
-  const reviews = await prisma.review.findMany({ orderBy: { createdAt: 'desc' } })
+  const reviews = await prisma.review.findMany({
+    orderBy: { createdAt: 'desc' }
+  })
+
   res.json(reviews)
 })
 
-// Stub: returns success without saving anything
-// TODO Task 3: replace this with prisma.review.create
+// Task 3: Create review (still a stub for now)
 app.post('/api/reviews', async (req, res) => {
   res.json({ success: true })
 })
 
-// GET /api/reviews/:id — returns a single review by ID
+// GET single review by ID — IDOR vulnerability
 app.get('/api/reviews/:id', authenticate, async (req, res) => {
   const review = await prisma.review.findUnique({
-    where: { id: parseInt(req.params.id) },
+    where: { id: parseInt(req.params.id) }
   })
-  if (!review) return res.status(404).json({ error: 'Not found' })
-  res.json(review) // ← No ownership check!
+
+  if (!review) {
+    return res.status(404).json({ error: 'Not found' })
+  }
+
+  res.json(review)
 })
 
-app.listen(3001, () => console.log('Server running on http://localhost:3001'))
+app.listen(3001, () => {
+  console.log('Server running on http://localhost:3001')
+})
