@@ -157,7 +157,17 @@ app.get('/api/reviews', async (req, res) => {
 })
 
 // ── Task 5: IDOR Exploration ──────────────────────────────────────────────────
-
+// IDOR Vulnerability:
+// 1. What is the vulnerability?
+// An authenticated user can access another user's review by guessing its ID.
+//
+// 2. Who could be affected, and how?
+// Any user could have their private review accessed by another logged-in user.
+//
+// 3. What one check would fix it?
+// if (review.userId !== req.user.id) {
+//   return res.status(403).json({ error: 'Forbidden' })
+// }
 app.get('/api/reviews/:id', authenticate, async (req, res) => {
   const review = await prisma.review.findUnique({
     where: { id: parseInt(req.params.id) }
