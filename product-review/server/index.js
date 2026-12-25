@@ -77,14 +77,43 @@ app.post('/api/auth/login', async (req, res) => {
 })
 
 // Task 2: Register (still a stub for now)
-app.post('/api/auth/register', async (req, res) => {
-  const { name, email } = req.body
 
-  res.json({
-    token: 'stub-token',
-    user: { id: 1, name, email }
-  })
+app.post('/api/auth/register', async (req, res) => {
+  const { name, email, password } = req.body
+
+  try {
+    const passwordHash = await bcrypt.hash(password, 10)
+
+    const user = await prisma.user.create({
+      data: {
+        name,
+        email,
+        passwordHash
+      }
+    })
+
+    const token = jwt.sign(
+      { id: user.id },
+      JWT_SECRET
+    )
+
+    res.json({
+      token,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email
+      }
+    })
+
+  } catch (error) {
+    console.error('Registration error:', error)
+    res.status(400).json({
+      error: 'Registration failed. Email may already be registered.'
+    })
+  }
 })
+
 
 // ── Review routes ─────────────────────────────────────────────────────────────
 
